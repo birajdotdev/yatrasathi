@@ -12,7 +12,31 @@ import {
   users,
 } from "@/server/db/schema";
 
-const resend = new Resend(env.RESEND_API_KEY);
+function getResendConfig() {
+  if (!env.RESEND_API_KEY || !env.RESEND_EMAIL_DOMAIN) {
+    return undefined;
+  }
+
+  return {
+    apiKey: env.RESEND_API_KEY,
+    from: `YatraSathi <noreply@${env.RESEND_EMAIL_DOMAIN}>`,
+  };
+}
+
+const resendConfig = getResendConfig();
+const resend = resendConfig ? new Resend(resendConfig.apiKey) : undefined;
+let emailDisabledMessageLogged = false;
+
+function logEmailDisabled() {
+  if (emailDisabledMessageLogged) {
+    return;
+  }
+
+  console.info(
+    "Reminder email sending is disabled because RESEND_API_KEY and RESEND_EMAIL_DOMAIN are not both configured."
+  );
+  emailDisabledMessageLogged = true;
+}
 
 interface SendReminderEmailParams {
   userId: string;
@@ -33,11 +57,16 @@ export async function sendReminderEmail({
   destination,
   startDate,
 }: SendReminderEmailParams) {
+  if (!resendConfig || !resend) {
+    logEmailDisabled();
+    return false;
+  }
+
   const itineraryLink = `${env.NEXT_PUBLIC_BASE_URL}/itineraries/${itineraryId}`;
 
   // Pass the React component directly to Resend instead of pre-rendering to HTML
   const { data, error } = await resend.emails.send({
-    from: env.EMAIL_FROM,
+    from: resendConfig.from,
     to: [userEmail],
     subject: `Reminder: Your trip to ${destination} is coming soon!`,
     react: ItineraryReminderEmail({
@@ -63,10 +92,20 @@ export async function sendReminderEmail({
     status: "sent",
   });
 
-  return data;
+  return true;
 }
 
 export async function processUpcomingItineraryReminders() {
+  if (!resendConfig || !resend) {
+    logEmailDisabled();
+
+    return {
+      processed: 0,
+      sent: 0,
+      emailSendingDisabled: true,
+    };
+  }
+
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -141,7 +180,7 @@ export async function processUpcomingItineraryReminders() {
       );
 
       try {
-        await sendReminderEmail({
+        const sent = await sendReminderEmail({
           userId: itinerary.userId,
           userName: itinerary.userName ?? "Traveler",
           userEmail: itinerary.userEmail,
@@ -151,7 +190,9 @@ export async function processUpcomingItineraryReminders() {
           startDate: itinerary.startDate,
         });
 
-        sentCount++;
+        if (sent) {
+          sentCount++;
+        }
       } catch (error) {
         console.error(
           `Failed to send reminder for itinerary ${itinerary.id}:`,
@@ -161,5 +202,9 @@ export async function processUpcomingItineraryReminders() {
     }
   }
 
-  return { processed: upcomingItineraries.length, sent: sentCount };
+  return {
+    processed: upcomingItineraries.length,
+    sent: sentCount,
+    emailSendingDisabled: false,
+  };
 }
