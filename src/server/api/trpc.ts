@@ -147,7 +147,21 @@ const ratelimitMiddleware = t.middleware(async ({ next, ctx }) => {
     return next();
   }
 
-  const { success } = await ratelimit.limit(ctx.auth.userId!);
+  if (!ratelimit) {
+    return next();
+  }
+
+  let success: boolean;
+  try {
+    ({ success } = await ratelimit.limit(ctx.auth.userId!));
+  } catch (error) {
+    console.error(
+      "Redis rate-limit check failed; allowing protected request:",
+      error
+    );
+    return next();
+  }
+
   if (!success) {
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",

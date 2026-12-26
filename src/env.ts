@@ -19,8 +19,8 @@ export const env = createEnv({
     RESEND_API_KEY: z.string(),
     EMAIL_FROM: z.string(),
     CRON_SECRET: z.string().optional(),
-    KV_REST_API_URL: z.string(),
-    KV_REST_API_TOKEN: z.string(),
+    KV_REST_API_URL: z.string().optional(),
+    KV_REST_API_TOKEN: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string(),
