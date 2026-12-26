@@ -20,6 +20,18 @@ export async function GET(request: Request) {
     // Process all reminders
     const result = await processUpcomingItineraryReminders();
 
+    if (result.emailSendingDisabled) {
+      return NextResponse.json(
+        {
+          success: true,
+          emailSendingDisabled: true,
+          message:
+            "Reminder email sending is disabled because both RESEND_API_KEY and RESEND_EMAIL_DOMAIN are required.",
+        },
+        { status: 200 }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
