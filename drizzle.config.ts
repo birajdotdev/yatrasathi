@@ -1,11 +1,12 @@
+import { config as loadEnv } from "dotenv";
 import { type Config } from "drizzle-kit";
 
-import { env } from "@/env";
+loadEnv({ path: ".env.local" });
 
 export default {
   schema: "./src/server/db/schema.ts",
   dialect: "postgresql",
   dbCredentials: {
-    url: env.DATABASE_URL,
+    url: process.env.DATABASE_URL!,
   },
 } satisfies Config;
